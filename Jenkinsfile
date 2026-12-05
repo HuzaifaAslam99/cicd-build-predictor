@@ -1,9 +1,9 @@
 pipeline {
-    agent any
+    agent { label 'ec2-docker-agent' }
 
     environment {
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-credentials'
-        DOCKERHUB_USER = 'yourdockerhubusername'
+        DOCKERHUB_USER = 'huzaifaaslam'
         IMAGE_NAME = 'cicd-build-predictor'
         IMAGE_TAG = "${env.BUILD_NUMBER}"
     }
