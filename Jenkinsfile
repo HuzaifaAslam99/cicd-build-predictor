@@ -44,7 +44,7 @@ pipeline {
                         mkdir -p ./test/input ./test/output
                         export DOCKERHUB_USERNAME=${DOCKERHUB_USER}
                         export IMAGE_TAG=${IMAGE_TAG}
-                        docker compose up --abort-on-container-exit --force-recreate
+                        docker compose up --force-recreate
                         docker compose down
                     """
                 }
