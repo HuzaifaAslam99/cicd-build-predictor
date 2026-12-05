@@ -13,7 +13,9 @@ pipeline {
             steps {
                 script {
                     sh """
-                        docker build -t ${DOCKERHUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} \\n                                     -t ${DOCKERHUB_USER}/${IMAGE_NAME}:latest \\n                                     -f Dockerfile .
+                        docker build -t ${DOCKERHUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} \
+                                     -t ${DOCKERHUB_USER}/${IMAGE_NAME}:latest \
+                                     -f Dockerfile .
                     """
                 }
             }
