@@ -1,0 +1,114 @@
+﻿name: CI/CD Build Failure Prediction Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: cicd-build-predictor
+
+jobs:
+  build-image:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: |
+          IMAGE_TAG=${GITHUB_RUN_NUMBER}
+          DH_USER=$(echo "${{ secrets.DOCKERHUB_USERNAME }}" | tr '[:upper:]' '[:lower:]')
+          docker build \
+            -t "${DH_USER}/${IMAGE_NAME}:${IMAGE_TAG}" \
+            -t "${DH_USER}/${IMAGE_NAME}:latest" \
+            -f Dockerfile .
+
+      - name: Save Docker image artifact for next job
+        run: |
+          IMAGE_TAG=${GITHUB_RUN_NUMBER}
+          DH_USER=$(echo "${{ secrets.DOCKERHUB_USERNAME }}" | tr '[:upper:]' '[:lower:]')
+          mkdir -p /tmp/docker-cache
+          docker save "${DH_USER}/${IMAGE_NAME}:${IMAGE_TAG}" "${DH_USER}/${IMAGE_NAME}:latest" -o /tmp/docker-cache/image.tar
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-tar
+          path: /tmp/docker-cache/image.tar
+          retention-days: 1
+
+  push-image:
+    name: Push Docker Image
+    needs: build-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Docker image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image-tar
+          path: /tmp/docker-cache
+
+      - name: Load Docker image
+        run: |
+          docker load -i /tmp/docker-cache/image.tar
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Docker image to Docker Hub
+        run: |
+          IMAGE_TAG=${GITHUB_RUN_NUMBER}
+          DH_USER=$(echo "${{ secrets.DOCKERHUB_USERNAME }}" | tr '[:upper:]' '[:lower:]')
+          docker push "${DH_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
+          docker push "${DH_USER}/${IMAGE_NAME}:latest"
+
+  deploy-app:
+    name: Deploy Application
+    needs: push-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Prepare test input and output directories
+        run: |
+          mkdir -p ./test/input ./test/output
+          if [ -f "./cicd_build_test_data.csv" ] && [ ! -f "./test/input/cicd_build_test_data.csv" ]; then
+            cp ./cicd_build_test_data.csv ./test/input/cicd_build_test_data.csv
+          fi
+
+      - name: Run inference application via Docker Compose
+        run: |
+          export DOCKERHUB_USERNAME=$(echo "${{ secrets.DOCKERHUB_USERNAME }}" | tr '[:upper:]' '[:lower:]')
+          export IMAGE_TAG=${GITHUB_RUN_NUMBER}
+          docker compose pull
+          docker compose up --abort-on-container-exit --force-recreate
+          docker compose down
+
+      - name: Verify generated predictions
+        run: |
+          ls -lh ./test/output/predictions.csv
+          head -n 10 ./test/output/predictions.csv
+
+      - name: Upload predictions output artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: predictions-output
+          path: ./test/output/predictions.csv
+          if-no-files-found: ignore

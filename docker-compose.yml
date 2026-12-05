@@ -1,0 +1,13 @@
+﻿services:
+  cicd-build-predictor:
+    image: ${DOCKERHUB_USERNAME:-yourdockerhubusername}/cicd-build-predictor:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cicd-build-predictor
+    volumes:
+      - ./test/input:/input/data:ro
+      - ./test/output:/output
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: "no"
