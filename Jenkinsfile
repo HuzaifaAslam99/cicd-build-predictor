@@ -13,9 +13,7 @@ pipeline {
             steps {
                 script {
                     sh """
-                        docker build -t ${DOCKERHUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} \
-                                     -t ${DOCKERHUB_USER}/${IMAGE_NAME}:latest \
-                                     -f Dockerfile .
+                        docker build -t ${DOCKERHUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} \\n                                     -t ${DOCKERHUB_USER}/${IMAGE_NAME}:latest \\n                                     -f Dockerfile .
                     """
                 }
             }
@@ -42,10 +40,16 @@ pipeline {
                 script {
                     sh """
                         mkdir -p ./test/input ./test/output
+                        if [ -f ./cicd_build_test_data.csv ]; then
+                            cp -f ./cicd_build_test_data.csv ./test/input/cicd_build_test_data.csv
+                        fi
                         export DOCKERHUB_USERNAME=${DOCKERHUB_USER}
                         export IMAGE_TAG=${IMAGE_TAG}
-                        docker compose up --force-recreate
+                        docker compose pull
+                        docker compose up --force-recreate --exit-code-from cicd-build-predictor
+                        COMPOSE_EXIT=\$?
                         docker compose down
+                        exit \$COMPOSE_EXIT
                     """
                 }
             }
