@@ -1,4 +1,4 @@
-﻿name: CI/CD Build Failure Prediction Pipeline
+name: CI/CD Build Failure Prediction Pipeline
 
 on:
   push:
@@ -97,7 +97,7 @@ jobs:
           export DOCKERHUB_USERNAME=$(echo "${{ secrets.DOCKERHUB_USERNAME }}" | tr '[:upper:]' '[:lower:]')
           export IMAGE_TAG=${GITHUB_RUN_NUMBER}
           docker compose pull
-          docker compose up --abort-on-container-exit --force-recreate
+          docker compose up --force-recreate
           docker compose down
 
       - name: Verify generated predictions
